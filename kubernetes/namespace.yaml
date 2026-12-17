@@ -1,0 +1,5 @@
+# Espace de noms : isole toutes les ressources UniFlow dans le cluster
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: uniflow

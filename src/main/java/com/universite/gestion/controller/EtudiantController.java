@@ -1,65 +1,69 @@
 package com.universite.gestion.controller;
 
+import com.universite.gestion.dto.InscriptionDto;
 import com.universite.gestion.model.Etudiant;
-import com.universite.gestion.repository.EtudiantRepository;
+import com.universite.gestion.service.EtudiantService;
+import com.universite.gestion.service.InscriptionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/etudiants")
+@Tag(name = "Étudiants", description = "Gestion et recherche des étudiants")
 public class EtudiantController {
 
-    private final EtudiantRepository repository;
+    private final EtudiantService service;
+    private final InscriptionService inscriptionService;
 
-    public EtudiantController(EtudiantRepository repository) {
-        this.repository = repository;
+    public EtudiantController(EtudiantService service, InscriptionService inscriptionService) {
+        this.service = service;
+        this.inscriptionService = inscriptionService;
     }
 
-    // READ : afficher tous les étudiants
     @GetMapping
-    public List<Etudiant> lister() {
-        return repository.findAll();
+    @Operation(summary = "Lister ou rechercher les étudiants",
+            description = "Sans paramètre : tous les étudiants. Filtres possibles par nom (partiel) et par code de formation.")
+    public List<Etudiant> lister(
+            @Parameter(description = "Partie du nom, ex. ali") @RequestParam(required = false) String nom,
+            @Parameter(description = "Code de la formation, ex. JAVA") @RequestParam(required = false) String formation) {
+        return service.rechercher(nom, formation);
     }
 
-    // READ : afficher un étudiant par son identifiant
     @GetMapping("/{id}")
-    public ResponseEntity<Etudiant> chercher(@PathVariable Long id) {
-        return repository.findById(id)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+    @Operation(summary = "Afficher un étudiant")
+    public Etudiant chercher(@PathVariable Long id) {
+        return service.trouver(id);
     }
 
-    // CREATE : ajouter un étudiant
     @PostMapping
+    @Operation(summary = "Ajouter un étudiant")
     public ResponseEntity<Etudiant> ajouter(@Valid @RequestBody Etudiant etudiant) {
-        Etudiant cree = repository.save(etudiant);
-        return ResponseEntity.status(HttpStatus.CREATED).body(cree);
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.creer(etudiant));
     }
 
-    // UPDATE : modifier un étudiant
     @PutMapping("/{id}")
-    public ResponseEntity<Etudiant> modifier(@PathVariable Long id,
-                                             @Valid @RequestBody Etudiant donnees) {
-        return repository.findById(id)
-                .map(etudiant -> {
-                    etudiant.setNom(donnees.getNom());
-                    etudiant.setEmail(donnees.getEmail());
-                    return ResponseEntity.ok(repository.save(etudiant));
-                })
-                .orElse(ResponseEntity.notFound().build());
+    @Operation(summary = "Modifier un étudiant")
+    public Etudiant modifier(@PathVariable Long id, @Valid @RequestBody Etudiant donnees) {
+        return service.modifier(id, donnees);
     }
 
-    // DELETE : supprimer un étudiant
     @DeleteMapping("/{id}")
+    @Operation(summary = "Supprimer un étudiant (et ses inscriptions)")
     public ResponseEntity<Void> supprimer(@PathVariable Long id) {
-        if (!repository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        repository.deleteById(id);
+        service.supprimer(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/inscriptions")
+    @Operation(summary = "Lister les inscriptions d'un étudiant")
+    public List<InscriptionDto> inscriptions(@PathVariable Long id) {
+        service.trouver(id);
+        return inscriptionService.rechercher(id, null);
     }
 }

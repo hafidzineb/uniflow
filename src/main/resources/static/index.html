@@ -2,54 +2,240 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <title>Gestion des étudiants</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>UniFlow – Gestion des étudiants et des formations</title>
+    <style>
+        body { font-family: system-ui, Arial, sans-serif; margin: 0; background: #f5f6f8; color: #1f2328; }
+        header { background: #1f3b73; color: #fff; padding: 16px 24px; }
+        header h1 { margin: 0; font-size: 22px; }
+        header p { margin: 4px 0 0; opacity: .8; font-size: 14px; }
+        nav { display: flex; gap: 8px; padding: 12px 24px; background: #fff; border-bottom: 1px solid #ddd; }
+        nav button { border: 1px solid #ccc; background: #fff; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+        nav button.actif { background: #1f3b73; color: #fff; border-color: #1f3b73; }
+        main { padding: 24px; max-width: 1000px; margin: auto; }
+        section { display: none; } section.actif { display: block; }
+        .carte { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+        form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        input, select { padding: 8px; border: 1px solid #ccc; border-radius: 6px; }
+        button.principal { background: #1f3b73; color: #fff; border: 0; padding: 8px 14px; border-radius: 6px; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; background: #fff; }
+        th, td { text-align: left; padding: 8px; border-bottom: 1px solid #eee; font-size: 14px; }
+        th { background: #fafafa; }
+        td button { margin-right: 4px; cursor: pointer; }
+        .message { min-height: 20px; font-size: 14px; }
+        .erreur { color: #b42318; } .succes { color: #067647; }
+        a { color: #1f3b73; }
+    </style>
 </head>
 <body>
-    <h1>Gestion des étudiants</h1>
-    <form id="formulaire">
-        <input id="nom" placeholder="Nom">
-        <input id="email" placeholder="Email">
-        <button type="submit" id="ajouter">Ajouter</button>
-    </form>
-    <p id="message"></p>
-    <ul id="liste"></ul>
+<header>
+    <h1>UniFlow</h1>
+    <p>Gestion des étudiants, des formations et des inscriptions · <a style="color:#fff" href="/swagger-ui.html">Documentation API</a></p>
+</header>
+<nav>
+    <button data-onglet="etudiants" class="actif">Étudiants</button>
+    <button data-onglet="formations">Formations</button>
+    <button data-onglet="inscriptions">Inscriptions</button>
+</nav>
+<main>
+    <p id="message" class="message"></p>
 
-    <script>
-        async function charger() {
-            const reponse = await fetch("/api/etudiants");
-            const etudiants = await reponse.json();
-            const liste = document.getElementById("liste");
-            liste.innerHTML = "";
-            for (const e of etudiants) {
-                const li = document.createElement("li");
-                li.className = "etudiant";
-                li.textContent = e.nom + " (" + e.email + ")";
-                liste.appendChild(li);
-            }
+    <!-- ÉTUDIANTS -->
+    <section id="etudiants" class="actif">
+        <div class="carte">
+            <h3 id="titre-etudiant">Ajouter un étudiant</h3>
+            <form id="form-etudiant">
+                <input type="hidden" id="etudiant-id">
+                <input id="etudiant-nom" placeholder="Nom">
+                <input id="etudiant-prenom" placeholder="Prénom">
+                <input id="etudiant-email" placeholder="Email">
+                <button class="principal" type="submit">Enregistrer</button>
+                <button type="button" id="annuler-etudiant">Annuler</button>
+            </form>
+        </div>
+        <div class="carte">
+            <form id="recherche-etudiant">
+                <input id="recherche-nom" placeholder="Rechercher par nom">
+                <select id="recherche-formation"><option value="">Toutes les formations</option></select>
+                <button class="principal" type="submit">Rechercher</button>
+            </form>
+        </div>
+        <table><thead><tr><th>Nom</th><th>Prénom</th><th>Email</th><th></th></tr></thead>
+            <tbody id="liste-etudiants"></tbody></table>
+    </section>
+
+    <!-- FORMATIONS -->
+    <section id="formations">
+        <div class="carte">
+            <h3 id="titre-formation">Ajouter une formation</h3>
+            <form id="form-formation">
+                <input type="hidden" id="formation-id">
+                <input id="formation-code" placeholder="Code (ex. DEVOPS)">
+                <input id="formation-intitule" placeholder="Intitulé">
+                <input id="formation-description" placeholder="Description">
+                <input id="formation-capacite" type="number" min="1" placeholder="Capacité">
+                <button class="principal" type="submit">Enregistrer</button>
+                <button type="button" id="annuler-formation">Annuler</button>
+            </form>
+        </div>
+        <table><thead><tr><th>Code</th><th>Intitulé</th><th>Capacité</th><th></th></tr></thead>
+            <tbody id="liste-formations"></tbody></table>
+    </section>
+
+    <!-- INSCRIPTIONS -->
+    <section id="inscriptions">
+        <div class="carte">
+            <h3>Inscrire un étudiant</h3>
+            <form id="form-inscription">
+                <select id="inscription-etudiant"></select>
+                <select id="inscription-formation"></select>
+                <button class="principal" type="submit">Inscrire</button>
+            </form>
+        </div>
+        <table><thead><tr><th>Étudiant</th><th>Formation</th><th>Date</th><th>Statut</th><th></th></tr></thead>
+            <tbody id="liste-inscriptions"></tbody></table>
+    </section>
+</main>
+
+<script>
+    const $ = (id) => document.getElementById(id);
+    let cacheEtudiants = [], cacheFormations = [];
+
+    function afficher(texte, ok) {
+        $("message").textContent = texte;
+        $("message").className = "message " + (ok ? "succes" : "erreur");
+    }
+
+    // Appel à l'API : renvoie le JSON, ou affiche le message d'erreur de l'API (400, 404, 409)
+    async function api(url, methode = "GET", corps) {
+        const options = { method: methode, headers: { "Content-Type": "application/json" } };
+        if (corps) options.body = JSON.stringify(corps);
+        const reponse = await fetch(url, options);
+        if (!reponse.ok) {
+            const erreur = await reponse.json().catch(() => ({ message: "Erreur " + reponse.status }));
+            throw new Error(erreur.message);
         }
+        return reponse.status === 204 ? null : reponse.json();
+    }
 
-        document.getElementById("formulaire").addEventListener("submit", async (evenement) => {
-            evenement.preventDefault();
-            const message = document.getElementById("message");
-            message.textContent = "";
-            const reponse = await fetch("/api/etudiants", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    nom: document.getElementById("nom").value,
-                    email: document.getElementById("email").value
-                })
-            });
-            if (reponse.ok) {
-                document.getElementById("formulaire").reset();
-                await charger();
-            } else {
-                const erreur = await reponse.json();
-                message.textContent = erreur.message;
-            }
-        });
+    function cellule(texte) { const td = document.createElement("td"); td.textContent = texte ?? ""; return td; }
+    function bouton(texte, action) {
+        const b = document.createElement("button"); b.textContent = texte;
+        b.addEventListener("click", action); return b;
+    }
 
-        charger();
-    </script>
+    // ----- Étudiants -----
+    async function chargerEtudiants() {
+        const params = new URLSearchParams();
+        if ($("recherche-nom").value) params.set("nom", $("recherche-nom").value);
+        if ($("recherche-formation").value) params.set("formation", $("recherche-formation").value);
+        const liste = await api("/api/etudiants?" + params);
+        if (!params.toString()) cacheEtudiants = liste;
+        const tbody = $("liste-etudiants"); tbody.innerHTML = "";
+        for (const e of liste) {
+            const tr = document.createElement("tr"); tr.className = "etudiant";
+            tr.append(cellule(e.nom), cellule(e.prenom), cellule(e.email));
+            const actions = document.createElement("td");
+            actions.append(bouton("Modifier", () => editerEtudiant(e)), bouton("Supprimer", () => supprimer("/api/etudiants/" + e.id)));
+            tr.append(actions); tbody.append(tr);
+        }
+    }
+    function editerEtudiant(e) {
+        $("etudiant-id").value = e.id; $("etudiant-nom").value = e.nom;
+        $("etudiant-prenom").value = e.prenom; $("etudiant-email").value = e.email;
+        $("titre-etudiant").textContent = "Modifier l'étudiant";
+    }
+    function viderEtudiant() { $("form-etudiant").reset(); $("etudiant-id").value = ""; $("titre-etudiant").textContent = "Ajouter un étudiant"; }
+    $("form-etudiant").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const id = $("etudiant-id").value;
+        const corps = { nom: $("etudiant-nom").value, prenom: $("etudiant-prenom").value, email: $("etudiant-email").value };
+        try {
+            await api(id ? "/api/etudiants/" + id : "/api/etudiants", id ? "PUT" : "POST", corps);
+            afficher(id ? "Étudiant modifié" : "Étudiant ajouté", true); viderEtudiant(); await toutRecharger();
+        } catch (e) { afficher(e.message, false); }
+    });
+    $("annuler-etudiant").addEventListener("click", viderEtudiant);
+    $("recherche-etudiant").addEventListener("submit", (ev) => { ev.preventDefault(); chargerEtudiants().catch(e => afficher(e.message)); });
+
+    // ----- Formations -----
+    async function chargerFormations() {
+        cacheFormations = await api("/api/formations");
+        const tbody = $("liste-formations"); tbody.innerHTML = "";
+        for (const f of cacheFormations) {
+            const tr = document.createElement("tr");
+            tr.append(cellule(f.code), cellule(f.intitule), cellule(f.capacite));
+            const actions = document.createElement("td");
+            actions.append(bouton("Modifier", () => editerFormation(f)), bouton("Supprimer", () => supprimer("/api/formations/" + f.id)));
+            tr.append(actions); tbody.append(tr);
+        }
+    }
+    function editerFormation(f) {
+        $("formation-id").value = f.id; $("formation-code").value = f.code; $("formation-intitule").value = f.intitule;
+        $("formation-description").value = f.description ?? ""; $("formation-capacite").value = f.capacite;
+        $("titre-formation").textContent = "Modifier la formation";
+    }
+    function viderFormation() { $("form-formation").reset(); $("formation-id").value = ""; $("titre-formation").textContent = "Ajouter une formation"; }
+    $("form-formation").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const id = $("formation-id").value;
+        const capacite = $("formation-capacite").value;
+        const corps = { code: $("formation-code").value, intitule: $("formation-intitule").value,
+            description: $("formation-description").value, capacite: capacite === "" ? null : Number(capacite) };
+        try {
+            await api(id ? "/api/formations/" + id : "/api/formations", id ? "PUT" : "POST", corps);
+            afficher(id ? "Formation modifiée" : "Formation ajoutée", true); viderFormation(); await toutRecharger();
+        } catch (e) { afficher(e.message, false); }
+    });
+    $("annuler-formation").addEventListener("click", viderFormation);
+
+    // ----- Inscriptions -----
+    async function chargerInscriptions() {
+        const liste = await api("/api/inscriptions");
+        const tbody = $("liste-inscriptions"); tbody.innerHTML = "";
+        for (const i of liste) {
+            const tr = document.createElement("tr");
+            tr.append(cellule(i.etudiantNom), cellule(i.formationCode + " – " + i.formationIntitule), cellule(i.dateInscription), cellule(i.statut));
+            const actions = document.createElement("td");
+            const nouveau = i.statut === "ACTIVE" ? "ANNULEE" : "ACTIVE";
+            actions.append(bouton(i.statut === "ACTIVE" ? "Annuler" : "Réactiver", async () => {
+                try { await api("/api/inscriptions/" + i.id, "PUT", { statut: nouveau }); afficher("Statut modifié", true); await chargerInscriptions(); }
+                catch (e) { afficher(e.message, false); }
+            }), bouton("Supprimer", () => supprimer("/api/inscriptions/" + i.id)));
+            tr.append(actions); tbody.append(tr);
+        }
+    }
+    function remplirSelects() {
+        $("inscription-etudiant").innerHTML = cacheEtudiants.map(e => `<option value="${e.id}">${echapper(e.prenom + " " + e.nom)}</option>`).join("");
+        $("inscription-formation").innerHTML = cacheFormations.map(f => `<option value="${f.id}">${echapper(f.code + " – " + f.intitule)}</option>`).join("");
+        const choix = $("recherche-formation").value;
+        $("recherche-formation").innerHTML = '<option value="">Toutes les formations</option>' +
+            cacheFormations.map(f => `<option value="${echapper(f.code)}">${echapper(f.code)}</option>`).join("");
+        $("recherche-formation").value = choix;
+    }
+    function echapper(t) { const d = document.createElement("div"); d.textContent = t; return d.innerHTML; }
+    $("form-inscription").addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        try {
+            await api("/api/inscriptions", "POST", { etudiantId: Number($("inscription-etudiant").value), formationId: Number($("inscription-formation").value) });
+            afficher("Inscription enregistrée", true); await chargerInscriptions();
+        } catch (e) { afficher(e.message, false); }
+    });
+
+    // ----- Commun -----
+    async function supprimer(url) {
+        if (!confirm("Confirmer la suppression ?")) return;
+        try { await api(url, "DELETE"); afficher("Suppression effectuée", true); await toutRecharger(); }
+        catch (e) { afficher(e.message, false); }
+    }
+    async function toutRecharger() {
+        await chargerFormations(); await chargerEtudiants(); await chargerInscriptions(); remplirSelects();
+    }
+    document.querySelectorAll("nav button").forEach(b => b.addEventListener("click", () => {
+        document.querySelectorAll("nav button, section").forEach(x => x.classList.remove("actif"));
+        b.classList.add("actif"); $(b.dataset.onglet).classList.add("actif"); $("message").textContent = "";
+    }));
+    toutRecharger().catch(e => afficher(e.message, false));
+</script>
 </body>
 </html>
