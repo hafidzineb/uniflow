@@ -1,30 +1,59 @@
-# Gestion des étudiants
+# UniFlow – Gestion des étudiants et des formations
 
-![CI](https://github.com/hafidzineb/gestion-etudiants/actions/workflows/ci.yml/badge.svg)
+![CI/CD](https://github.com/hafidzineb/uniflow/actions/workflows/ci.yml/badge.svg)
 
-API REST Spring Boot (Java 21) avec PostgreSQL, conteneurisée avec Docker et testée automatiquement.
+Application de gestion des **étudiants**, des **formations** et des **inscriptions**, réalisée en binôme dans le cadre du module DevOps (Génie Logiciel, EST Fès). Le projet couvre tout le cycle : besoin, code, tests, conteneurisation, intégration continue, déploiement Kubernetes et supervision.
 
-## Lancer l'application (Docker Compose)
+## Fonctionnalités
+
+- Ajouter, modifier, consulter et supprimer un étudiant.
+- Gérer les formations (code unique, capacité) et les inscriptions (statut ACTIVE / ANNULEE).
+- Rechercher les étudiants par nom ou par formation.
+- Valider les données saisies (messages d'erreur clairs : 400, 404, 409).
+- Interface web sur `/`, documentation Swagger sur `/swagger-ui.html`.
+
+## Technologies
+
+Java 21, Spring Boot 3.5.7 (Web, Data JPA, Validation, Actuator), PostgreSQL 16, springdoc OpenAPI, JUnit 5 + MockMvc + H2, Docker, Docker Compose, Kubernetes (Minikube), GitHub Actions, GHCR, Trivy.
+
+## Lancer le projet
+
+**Avec Docker Compose (recommandé)**
 
 ```bash
-docker compose up --build -d
+cp .env.example .env        # puis changer le mot de passe
+docker compose up --build
 ```
 
-Puis ouvrir http://localhost:8080 (interface) ou http://localhost:8080/api/etudiants (API).
+Ouvrir http://localhost:8080 (interface) et http://localhost:8080/swagger-ui.html (API).
 
-## Lancer les tests
+**Tests**
 
 ```bash
-./mvnw test                                        # tous les tests (JUnit + Cucumber)
-./mvnw test -Dtest='!RunCucumberTest'              # JUnit seulement
-./mvnw test -Dcucumber.filter.tags="@api"          # scénarios de l'API
-./mvnw test -Dheadless=false -Dcucumber.filter.tags="@ui"   # interface, navigateur visible
+./mvnw clean verify
 ```
 
-Rapport Cucumber : `target/cucumber-report/cucumber.html`.
+**Kubernetes** : voir [kubernetes/README.md](kubernetes/README.md).
 
-| Niveau | Outil | Fichiers |
-|---|---|---|
-| Intégration | JUnit 5 + `@DataJpaTest` (H2) | `src/test/java/.../repository/EtudiantRepositoryTest.java` |
-| Acceptation API | Cucumber + client HTTP | `src/test/resources/features/etudiants_api.feature`, `ApiSteps.java` |
-| Interface | Cucumber + Selenium (Chrome headless) | `src/test/resources/features/interface_web.feature`, `UiSteps.java`, `HomePage.java` |
+## API
+
+| Méthode | URL | Rôle |
+| --- | --- | --- |
+| GET | `/api/etudiants?nom=&formation=` | Lister / rechercher les étudiants |
+| GET / POST | `/api/etudiants`, `/api/etudiants/{id}` | Consulter, ajouter |
+| PUT / DELETE | `/api/etudiants/{id}` | Modifier, supprimer |
+| GET / POST / PUT / DELETE | `/api/formations[/{id}]` | Gérer les formations |
+| GET / POST | `/api/inscriptions` | Lister, inscrire |
+| PUT / DELETE | `/api/inscriptions/{id}` | Changer le statut, supprimer |
+| GET | `/actuator/health` | Santé de l'application |
+
+## Organisation Git
+
+- `main` : versions livrées (tags `v1.0.0`…), protégée.
+- `develop` : intégration, protégée.
+- `feature/...` : une branche par fonctionnalité, fusionnée par Pull Request après CI verte et relecture.
+
+## Documentation
+
+- [Backlog](docs/backlog.md)
+- [Architecture et diagrammes](docs/architecture.md)

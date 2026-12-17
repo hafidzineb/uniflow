@@ -1,0 +1,14 @@
+# Expose l'application : NodePort 30080 accessible avec "minikube service"
+apiVersion: v1
+kind: Service
+metadata:
+  name: uniflow
+  namespace: uniflow
+spec:
+  type: NodePort
+  selector:
+    app: uniflow
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30080

@@ -1,53 +1,53 @@
+# UniFlow : application Spring Boot + base PostgreSQL
+# Lancement : cp .env.example .env  puis  docker compose up --build
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:?Définir POSTGRES_DB}
-      POSTGRES_USER: ${POSTGRES_USER:?Définir POSTGRES_USER}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:?Définir POSTGRES_DB dans .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Définir POSTGRES_USER dans .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Définir POSTGRES_PASSWORD dans .env}
     volumes:
       - donnees_postgres:/var/lib/postgresql/data
     networks:
-      - reseau_interne
+      - reseau_uniflow
     healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 3s
       retries: 10
       start_period: 10s
 
-  web:
+  app:
     build:
       context: .
       dockerfile: Dockerfile
-    image: gestion-etudiants:1.0
+    image: uniflow:local
     restart: unless-stopped
     environment:
       DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB}
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      UNIFLOW_DEMO: ${UNIFLOW_DEMO:-true}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:
       db:
         condition: service_healthy
     networks:
-      - reseau_interne
+      - reseau_uniflow
     healthcheck:
-      test:
-        - CMD
-        - java
-        - -version
-      interval: 30s
+      # Interroge la sonde de santé Spring Boot (pas de curl dans l'image : on utilise bash)
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health/readiness HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 15s
       timeout: 5s
-      retries: 3
+      retries: 5
+      start_period: 40s
 
 volumes:
   donnees_postgres:
 
 networks:
-  reseau_interne:
+  reseau_uniflow:
     driver: bridge

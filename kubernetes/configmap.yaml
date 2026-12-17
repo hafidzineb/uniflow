@@ -1,0 +1,9 @@
+# Configuration NON sensible de l'application (en clair)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: uniflow-config
+  namespace: uniflow
+data:
+  DB_URL: jdbc:postgresql://postgres:5432/uniflow
+  UNIFLOW_DEMO: "true"
